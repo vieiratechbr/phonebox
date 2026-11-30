@@ -2,6 +2,7 @@
 #   irm https://raw.githubusercontent.com/vieiratechbr/phonebox/main/phonecam-install.ps1 | iex
 # Run it in a normal (non-admin) PowerShell window; Windows asks once for admin rights to register the camera.
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue' # Windows PowerShell 5.1 downloads many times slower with the progress bar
 $repo = 'vieiratechbr/phonebox'
 $base = "https://github.com/$repo/releases/download/phonecam-latest"
 $app = Join-Path $env:LOCALAPPDATA 'PhoneBox\app'
@@ -16,7 +17,10 @@ try {
     Write-Host 'Downloading the agent with the camera...'
     $zip = Join-Path $tmp 'PhoneBoxCam-win-x64.zip'
     Invoke-WebRequest "$base/PhoneBoxCam-win-x64.zip" -OutFile $zip -UseBasicParsing
-    $expected = (Invoke-WebRequest "$base/PhoneBoxCam-win-x64.zip.sha256" -UseBasicParsing).Content.Trim().ToLower()
+    # to a file: Windows PowerShell 5.1 hands a download's .Content back as bytes, not text
+    $shaFile = Join-Path $tmp 'PhoneBoxCam-win-x64.zip.sha256'
+    Invoke-WebRequest "$base/PhoneBoxCam-win-x64.zip.sha256" -OutFile $shaFile -UseBasicParsing
+    $expected = ([IO.File]::ReadAllText($shaFile)).Trim().ToLower()
     $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
     if ($expected -ne $actual) { throw "The download is damaged (SHA-256 differs). Try again." }
     Expand-Archive $zip -DestinationPath (Join-Path $tmp 'files')

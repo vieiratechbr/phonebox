@@ -58,6 +58,7 @@
   // so apps pick the cable's other end as their microphone. Settings › General › Phone mic › Set up turns it on and fetches
   // scrcpy-server 5.0.1 from GitHub if it is missing ("serverPath": null = the copy next to this file)
   "phoneMic": { "enabled": false, "source": "mic-camcorder", "endpoint": "CABLE Input", "latencyMs": 50, "maxBufferMs": 150, "gain": 1, "serverPath": null, "startMuted": false },
+  "phoneCam": { "enabled": true, "facing": "front", "size": "1920x1080", "fps": 30, "bitRate": 8000000, "orientation": "0", "idleStopMs": 5000 },
   // Steam friends widget: enter your SteamID64 and a user Web API key in Settings › General (see docs/STEAM.md)
   "steam": { "enabled": false, "steamId": null, "apiKey": null },
   // Slack widget: paste the user token (xoxp-) of your own Slack app in Settings › General (see docs/SLACK.md); write-only there

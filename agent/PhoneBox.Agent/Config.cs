@@ -85,6 +85,8 @@ public sealed class AgentConfig
     public MqttConfig Mqtt { get; set; } = new();
     /// <summary>The phone's microphone, played into a virtual audio cable (Windows; off by default).</summary>
     public PhoneMicConfig PhoneMic { get; set; } = new();
+    /// <summary>The phone's camera as a Windows webcam (fork feature; see PhoneCam.cs).</summary>
+    public PhoneCamConfig PhoneCam { get; set; } = new();
 
     /// <summary>The pages a phone shows: its own selection (Settings › Phones), or all of them.</summary>
     public IEnumerable<PageConfig> PagesFor(string? deviceId)
@@ -724,6 +726,22 @@ public sealed class PhoneMicConfig
     public bool StartMuted { get; set; }
 }
 
+public sealed class PhoneCamConfig
+{
+    /// <summary>On by default in this fork: the webcam only turns the phone's camera on while an app watches it.</summary>
+    public bool Enabled { get; set; } = true;
+    /// <summary>"front" or "back".</summary>
+    public string Facing { get; set; } = "front";
+    /// <summary>A size the camera lists (scrcpy --list-camera-sizes); both numbers multiples of 4.</summary>
+    public string Size { get; set; } = "1920x1080";
+    public int Fps { get; set; } = 30;
+    public int BitRate { get; set; } = 8_000_000;
+    /// <summary>Applied on the phone: 0, 90, 180, 270, flip0, flip90, flip180 or flip270.</summary>
+    public string Orientation { get; set; } = "0";
+    /// <summary>How long the camera stays on after the last app stops watching (ms).</summary>
+    public int IdleStopMs { get; set; } = 5000;
+}
+
 public sealed class ObsConfig
 {
     public bool Enabled { get; set; }
@@ -1114,6 +1132,8 @@ public sealed partial class ConfigStore(string path)
         c.OpenCode.TimeoutSec = Math.Clamp(c.OpenCode.TimeoutSec, 10, 3600);
         c.OpenCode.AlwaysCountdownSec = Math.Clamp(c.OpenCode.AlwaysCountdownSec, 0, 60);
         if (string.IsNullOrWhiteSpace(c.Updates.Repo)) c.Updates.Repo = "ersinkoc/phonebox";
+        // fork with the phone camera: an automatic update would replace this build with the upstream one (no camera)
+        c.Updates.Auto = false;
         c.Lan.Port = Math.Clamp(c.Lan.Port, 1024, 65535);
         if (string.IsNullOrWhiteSpace(c.Lan.Token)) c.Lan.Token = NewToken();
         if (string.IsNullOrWhiteSpace(c.Lan.WebhookToken)) c.Lan.WebhookToken = NewToken();
@@ -1207,6 +1227,15 @@ public sealed partial class ConfigStore(string path)
         mic.MaxBufferMs = Math.Clamp(mic.MaxBufferMs, mic.LatencyMs + 20, 900);
         mic.Gain = double.IsFinite(mic.Gain) ? Math.Clamp(mic.Gain, 0, 8) : 1;
         mic.ServerPath = string.IsNullOrWhiteSpace(mic.ServerPath) ? null : mic.ServerPath.Trim();
+        // the phone camera's values go into an adb shell line: only known words and plain numbers pass
+        c.PhoneCam ??= new();
+        var phoneCam = c.PhoneCam;
+        if (phoneCam.Facing is not ("front" or "back")) phoneCam.Facing = "front";
+        if (!PhoneCam.TryParseSize(phoneCam.Size, out _, out _)) phoneCam.Size = "1920x1080";
+        if (!PhoneCam.Orientations.Contains(phoneCam.Orientation)) phoneCam.Orientation = "0";
+        phoneCam.Fps = Math.Clamp(phoneCam.Fps, 5, 60);
+        phoneCam.BitRate = Math.Clamp(phoneCam.BitRate, 500_000, 40_000_000);
+        phoneCam.IdleStopMs = Math.Clamp(phoneCam.IdleStopMs, 0, 600_000);
         c.Discord ??= new();
         c.Discord.ClientId = string.IsNullOrWhiteSpace(c.Discord.ClientId) ? null : c.Discord.ClientId.Trim();
         c.Discord.ClientSecret = string.IsNullOrWhiteSpace(c.Discord.ClientSecret) ? null : c.Discord.ClientSecret.Trim();

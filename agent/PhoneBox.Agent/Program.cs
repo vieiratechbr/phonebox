@@ -160,6 +160,8 @@ AddMonitor<RuleEngine>(builder.Services);
 AddMonitor<ChargeGuard>(builder.Services);
 // the phone's microphone into a virtual cable (off by default)
 AddMonitor<PhoneMic>(builder.Services);
+// the phone's camera as a Windows webcam (fork feature; on while an app watches it)
+AddMonitor<PhoneCam>(builder.Services);
 builder.Services.AddHostedService<Tray>();
 
 var app = builder.Build();
@@ -601,6 +603,7 @@ app.MapGet("/api/guba", async (ConfigStore cfg, string? code, int? count) =>
 
 // Phone mic status for the settings page and scripts (local port only: not a phone path, see Lan.AllowedOverLan).
 app.MapGet("/api/phone-mic", (PhoneMic mic) => Results.Json(new { mic = mic.Snapshot() }));
+app.MapGet("/api/phone-cam", (PhoneCam cam) => Results.Json(new { cam = cam.Snapshot() }));
 app.MapPost("/api/phone-mic/mute", (bool? muted, PhoneMic mic) =>
 {
     if (muted is null) mic.Toggle(); else mic.SetMuted(muted.Value);

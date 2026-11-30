@@ -34,6 +34,16 @@ public sealed class PhoneCamTests
     }
 
     [Fact]
+    public void FfmpegDecodesALivePipeWithoutNoBuffer()
+    {
+        // "-fflags nobuffer" made ffmpeg read the phone's stream and never output a frame
+        var args = PhoneCam.FfmpegArgs(1920, 1080);
+        Assert.DoesNotContain("nobuffer", string.Join(' ', args));
+        Assert.Contains("pipe:0", string.Join(' ', args));
+        Assert.Contains("bgr24", string.Join(' ', args));
+    }
+
+    [Fact]
     public void BadSettingsAreReplacedWhenLoaded()
     {
         var path = Path.Combine(Path.GetTempPath(), $"phonecam-{Guid.NewGuid():N}.json");

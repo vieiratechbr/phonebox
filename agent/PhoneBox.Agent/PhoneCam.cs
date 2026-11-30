@@ -30,6 +30,9 @@ public sealed class PhoneCam : BackgroundService
 
     private volatile string _state = "off";
     private volatile string? _problem;
+    private volatile string? _lastFfmpeg;
+    private volatile string? _lastError;
+    private long _bytesFromPhone, _frames, _sessions;
 
     public PhoneCam(ConfigStore cfg, AdbReverse adb, ILogger<PhoneCam> log)
     {
@@ -40,7 +43,12 @@ public sealed class PhoneCam : BackgroundService
     public object Snapshot()
     {
         var c = _cfg.Get().PhoneCam;
-        return new { state = _state, problem = _problem, c.Enabled, c.Size, c.Fps, c.Orientation, c.Facing, softcam = File.Exists(Softcam.DllPath) };
+        return new
+        {
+            state = _state, problem = _problem, c.Enabled, c.Size, c.Fps, c.Orientation, c.Facing, softcam = File.Exists(Softcam.DllPath),
+            ffmpeg = FindFfmpeg(), sessions = Interlocked.Read(ref _sessions), bytesFromPhone = Interlocked.Read(ref _bytesFromPhone),
+            frames = Interlocked.Read(ref _frames), lastFfmpeg = _lastFfmpeg, lastError = _lastError,
+        };
     }
 
     private void SetState(string state, string? problem = null)
@@ -78,12 +86,16 @@ public sealed class PhoneCam : BackgroundService
         + $" capture_orientation={c.Orientation} tunnel_forward=true"
         + " send_device_meta=false send_frame_meta=false send_stream_meta=false cleanup=false power_on=false";
 
+    /// <summary>
+    /// Low delay without "-fflags nobuffer": with it ffmpeg reads a live H.264 pipe but never outputs a frame (checked
+    /// with a paced stream). Timestamps are passed through: the phone sets the pace.
+    /// </summary>
     internal static string[] FfmpegArgs(int width, int height) =>
     [
-        "-hide_banner", "-loglevel", "error", "-nostdin",
-        "-fflags", "nobuffer", "-flags", "low_delay", "-probesize", "32", "-analyzeduration", "0",
+        "-hide_banner", "-loglevel", "error",
+        "-flags", "low_delay", "-probesize", "32", "-analyzeduration", "0",
         "-f", "h264", "-i", "pipe:0",
-        "-vf", $"scale={width}:{height}", "-pix_fmt", "bgr24", "-f", "rawvideo", "pipe:1",
+        "-vf", $"scale={width}:{height}", "-fps_mode", "passthrough", "-pix_fmt", "bgr24", "-f", "rawvideo", "pipe:1",
     ];
 
     // ------------------------------------------------------------ the loop
@@ -143,6 +155,7 @@ public sealed class PhoneCam : BackgroundService
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
                 catch (Exception ex)
                 {
+                    _lastError = $"{DateTime.Now:HH:mm:ss} {ex.Message}";
                     SetState("error", ex.Message);
                     await Delay(3000, ct);
                 }
@@ -167,6 +180,8 @@ public sealed class PhoneCam : BackgroundService
         CancellationToken ct)
     {
         SetState("connecting");
+        Interlocked.Increment(ref _sessions);
+        _lastFfmpeg = null;
         await EnsureServer(adb, serial, ct);
 
         var scid = RandomNumberGenerator.GetInt32(0, int.MaxValue);
@@ -188,13 +203,29 @@ public sealed class PhoneCam : BackgroundService
             foreach (var a in FfmpegArgs(width, height)) psi.ArgumentList.Add(a);
             ffmpeg = Process.Start(psi) ?? throw new IOException("could not start ffmpeg");
             if (OperatingSystem.IsWindows()) JobObject.Track(ffmpeg);
-            ffmpeg.ErrorDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) _log.LogDebug("phone cam ffmpeg: {Line}", e.Data); };
+            ffmpeg.ErrorDataReceived += (_, e) =>
+            {
+                if (string.IsNullOrWhiteSpace(e.Data)) return;
+                _lastFfmpeg = e.Data.Trim();
+                _log.LogWarning("phone cam ffmpeg: {Line}", _lastFfmpeg);
+            };
             ffmpeg.BeginErrorReadLine();
 
             // phone -> ffmpeg; when either side ends, the frame loop below ends too
             var pump = Task.Run(async () =>
             {
-                try { await video.CopyToAsync(ffmpeg.StandardInput.BaseStream, 64 * 1024, stop.Token); }
+                var buffer = new byte[64 * 1024];
+                var input = ffmpeg.StandardInput.BaseStream;
+                try
+                {
+                    int n;
+                    while ((n = await video.ReadAsync(buffer, stop.Token)) > 0)
+                    {
+                        await input.WriteAsync(buffer.AsMemory(0, n), stop.Token);
+                        await input.FlushAsync(stop.Token);
+                        Interlocked.Add(ref _bytesFromPhone, n);
+                    }
+                }
                 catch { }
                 finally { try { ffmpeg.StandardInput.Close(); } catch { } }
             }, CancellationToken.None);
@@ -206,8 +237,12 @@ public sealed class PhoneCam : BackgroundService
             var frames = 0L;
             while (!stop.IsCancellationRequested)
             {
-                if (!await ReadExactly(output, frame, stop.Token)) { _log.LogInformation("phone cam: the stream ended"); break; }
+                if (!await ReadExactly(output, frame, stop.Token))
+                {
+                    throw new IOException(_lastFfmpeg is { } why ? "ffmpeg stopped: " + why : "the video from the phone ended");
+                }
                 Softcam.Send(camera, frame);
+                Interlocked.Increment(ref _frames);
                 if (++frames == 1) SetState("live");
 
                 var now = Environment.TickCount64;
@@ -326,7 +361,7 @@ public sealed class PhoneCam : BackgroundService
     }
 
     /// <summary>Reads exactly the buffer; false on a clean end before the first byte.</summary>
-    private static async Task<bool> ReadExactly(Stream stream, Memory<byte> buffer, CancellationToken ct)
+    private async Task<bool> ReadExactly(Stream stream, Memory<byte> buffer, CancellationToken ct)
     {
         var read = 0;
         while (read < buffer.Length)
@@ -335,7 +370,10 @@ public sealed class PhoneCam : BackgroundService
             wait.CancelAfter(ReadTimeoutMs);
             int n;
             try { n = await stream.ReadAsync(buffer[read..], wait.Token); }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new IOException("no picture from the phone for a while"); }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                throw new IOException("no picture for 5 s" + (_lastFfmpeg is { } why ? " (ffmpeg: " + why + ")" : ""));
+            }
             if (n == 0)
             {
                 if (read == 0) return false;

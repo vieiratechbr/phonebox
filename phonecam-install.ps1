@@ -11,6 +11,7 @@ if (-not (Test-Path (Join-Path $app 'PhoneBoxAgent.exe'))) {
     throw "PhoneBox is not installed in $app. Install it first: irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex"
 }
 
+$started = $false
 $tmp = Join-Path $env:TEMP "phonecam-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path $tmp | Out-Null
 try {
@@ -72,7 +73,7 @@ exit 0
     # build signed with another key) Android needs an uninstall first; the agent pairs the phone again by itself.
     $adb = (Get-Command adb -ErrorAction SilentlyContinue).Source
     if (-not $adb) { $adb = @((Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\adb.exe'), (Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe')) | Where-Object { Test-Path $_ } | Select-Object -First 1 }
-    if ($adb) {
+    if ($adb) { try {
         Write-Host 'Updating the app on the phone...'
         $apk = Join-Path $tmp 'PhoneBox-fork.apk'
         Invoke-WebRequest "$base/PhoneBox-fork.apk" -OutFile $apk -UseBasicParsing
@@ -95,10 +96,15 @@ exit 0
             else { & $adb shell am start -n net.oxog.phonebox.deskpanel/.MainActivity 2>&1 | Out-Null; Write-Host 'Phone app updated.' }
             $ErrorActionPreference = 'Stop'
         }
-    } else {
+    } catch {
+        # the phone app is extra: the computer side is installed, so carry on and start the agent
+        $ErrorActionPreference = 'Stop'
+        Write-Host "The phone app was not updated ($($_.Exception.Message)). Run this again later." -ForegroundColor Yellow
+    } } else {
         Write-Host 'adb not found: the phone app was not updated.' -ForegroundColor Yellow
     }
 
+    $started = $true
     Write-Host 'Starting PhoneBox...'
     Start-Process (Join-Path $app 'PhoneBoxAgent.exe')
     Write-Host ''
@@ -107,4 +113,8 @@ exit 0
 }
 finally {
     Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    # stopped above: never leave the agent off after a failure
+    if (-not $started -and -not (Get-Process PhoneBoxAgent -ErrorAction SilentlyContinue)) {
+        Start-Process (Join-Path $app 'PhoneBoxAgent.exe') -ErrorAction SilentlyContinue
+    }
 }

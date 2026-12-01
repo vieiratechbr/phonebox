@@ -793,6 +793,15 @@ nav a.on::before { color: var(--accent); }
         <div class="row"><button class="btn sm" id="obsTest" data-i18n="s.test">Test</button><span class="hint" id="obsState"></span></div>
       </div>
 
+      <div class="card" id="twitchCard">
+        <h3>Twitch</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="twitch.enabled" aria-labelledby="twitchEnabledLabel"><span></span></label> <span id="twitchEnabledLabel">Mostrar a sua live da Twitch na página Live (status, chat, moderação, anúncios e alertas)</span></div>
+        <div class="field"><label>Client ID (dev.twitch.tv/console, tipo Public)</label><input type="text" data-bind="twitch.clientId" spellcheck="false" autocomplete="off"></div>
+        <div class="row" style="margin:8px 0"><button class="btn sm" id="twitchLogin">Conectar Twitch</button><button class="btn sm" id="twitchLogout">Desconectar</button><span class="hint" id="twitchState" aria-live="polite"></span></div>
+        <p class="hint" style="margin:0" id="twitchCode"></p>
+        <p class="hint" style="margin:8px 0 0">Conectar mostra um código: abra twitch.tv/activate, digite o código e autorize. O acesso fica só neste computador (twitch-token.json); o celular nunca recebe a senha nem o token. Para a página, em Páginas escolha o modelo <b>Live (Twitch)</b>.</p>
+      </div>
+
       <div class="card" id="phoneMicCard">
         <h3 data-i18n="s.phoneMic.title">Phone mic</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="phoneMic.enabled" aria-labelledby="phoneMicEnabledLabel"><span></span></label> <span id="phoneMicEnabledLabel" data-i18n="s.phoneMic.enable">Use the phone's microphone as a computer microphone</span></div>
@@ -3287,6 +3296,34 @@ $('phoneMicMute').onclick = async () => {
   renderPhoneMicState();
 };
 setInterval(renderPhoneMicState, 2000);
+
+// ---------------------------------------------------------------- Twitch (fork): device code sign-in
+async function renderTwitchState() {
+  try {
+    const r = await (await fetch('/api/twitch')).json();
+    $('twitchState').textContent = r.signedIn ? `Conectado como ${r.name || r.login}${r.live ? ' · AO VIVO' : ''}` : (r.error || 'Não conectado');
+    $('twitchCode').innerHTML = '';
+    if (r.device) {
+      const a = document.createElement('a');
+      a.href = r.device.uri; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'twitch.tv/activate';
+      const b = document.createElement('b'); b.textContent = r.device.code; b.style.fontSize = '20px'; b.style.letterSpacing = '.15em';
+      $('twitchCode').append('Abra ', a, ' e digite o código ', b);
+    }
+  } catch (_) { $('twitchState').textContent = ''; }
+}
+$('twitchLogin').onclick = async () => {
+  if (JSON.stringify(cfg) !== saved) { $('twitchState').textContent = 'Salve as configurações antes'; return; }
+  $('twitchState').textContent = 'Pedindo um código à Twitch…';
+  try {
+    const r = await (await fetch('/api/twitch-login', { method: 'POST' })).json();
+    if (r.error) { $('twitchState').textContent = r.error; return; }
+    window.open(r.uri, '_blank', 'noopener');
+  } catch (_) { $('twitchState').textContent = 'Não foi possível falar com a Twitch'; }
+  renderTwitchState();
+};
+$('twitchLogout').onclick = async () => { try { await fetch('/api/twitch-logout', { method: 'POST' }); } catch (_) {} renderTwitchState(); };
+renderTwitchState();
+setInterval(renderTwitchState, 3000);
 
 $('obsTest').onclick = async () => {
   $('obsState').textContent = 'connecting…';

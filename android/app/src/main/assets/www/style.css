@@ -2076,3 +2076,59 @@ body.controls-top .ap-foot { order: -1; margin-bottom: 4px; }
 .pt-note { margin: auto; font-size: 12px; color: var(--muted); text-align: center; padding: 0 8px; }
 .pt-est { font-size: 10px; color: var(--muted); opacity: .85; text-align: center; }
 .pt-note[hidden], .pt-est[hidden], .pt-next[hidden], .pt-list[hidden] { display: none; }
+
+/* ---------------------------------------------------------------- Twitch (fork): widgets/twitch.js */
+.tw-host { position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 0; padding: 9px 12px; }
+.tw-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tw-live { font-weight: 800; font-size: 12px; letter-spacing: .08em; padding: 3px 8px; border-radius: 6px; background: rgba(255, 255, 255, .08); color: var(--muted); }
+.tw-live.on { background: #e91916; color: #fff; }
+.tw-up { font-variant-numeric: tabular-nums; font-weight: 700; }
+.tw-name { margin-left: auto; color: #a970ff; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tw-stats { display: flex; gap: 16px; }
+.tw-stat { display: flex; flex-direction: column; }
+.tw-stat b { font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tw-stat small, .tw-note { color: var(--muted); font-size: 11px; }
+.tw-title { font-size: 14px; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.tw-game { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tw-warn { font-size: 11px; color: #fbbf24; }
+.tw-login { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; gap: 6px; text-align: center; }
+.tw-code { font-size: 28px; font-weight: 800; letter-spacing: .15em; color: #a970ff; }
+.tw-chat { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; font-size: 13px; line-height: 1.3; }
+.tw-msg { padding: 2px 4px; border-radius: 6px; word-break: break-word; }
+.tw-msg:active { background: rgba(255, 255, 255, .08); }
+.tw-who { color: #a970ff; }
+.tw-row { display: flex; align-items: center; gap: 6px; }
+.tw-sayrow { flex: none; }
+.tw-input { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .15); background: rgba(0, 0, 0, .35); color: inherit; font: inherit; font-size: 14px; }
+.tw-btn { padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .07); color: inherit; font: inherit; font-size: 13px; font-weight: 600; }
+.tw-btn:active, .tw-act:active, .tw-toggle:active { transform: scale(.97); }
+.tw-btn.primary { background: #9146ff; border-color: #9146ff; color: #fff; }
+.tw-btn.danger { background: rgba(233, 25, 22, .22); border-color: rgba(233, 25, 22, .5); }
+.tw-btn.armed, .tw-btn.danger.armed { background: #e91916; color: #fff; }
+.tw-btn:disabled { opacity: .4; }
+.tw-wide { width: 100%; }
+.tw-ov { position: absolute; inset: 0; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; z-index: 5; border-radius: inherit; }
+.tw-ov-card { background: #1f1f23; border: 1px solid rgba(255, 255, 255, .12); border-radius: 14px; padding: 12px; width: min(92%, 420px); display: flex; flex-direction: column; gap: 10px; }
+.tw-ov-title { font-size: 13px; max-height: 4.2em; overflow: hidden; word-break: break-word; }
+.tw-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.tw-modes { display: flex; flex-direction: column; gap: 5px; flex: 1; min-height: 0; overflow-y: auto; }
+.tw-toggle { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .05); color: inherit; font: inherit; font-size: 13px; text-align: left; }
+.tw-toggle small { color: var(--muted); font-size: 11px; }
+.tw-toggle.on { background: rgba(145, 70, 255, .3); border-color: #9146ff; }
+.tw-toggle.on small { color: #fff; }
+.tw-ad { display: flex; align-items: baseline; gap: 8px; }
+.tw-ad b { font-size: 26px; font-variant-numeric: tabular-nums; }
+.tw-ad small { color: var(--muted); }
+.tw-ad.soon b { color: #fbbf24; }
+.tw-ad.running b { color: #e91916; }
+.tw-runs { flex-wrap: wrap; }
+.tw-runs small { color: var(--muted); font-size: 11px; }
+.tw-events { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.tw-ev { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 8px; background: rgba(255, 255, 255, .04); }
+.tw-ev-ico { font-size: 16px; }
+.tw-ev-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tw-ev-txt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tw-ev-txt small, .tw-ev-time { color: var(--muted); font-size: 11px; }
+.tw-ev.raid, .tw-ev.gift { background: rgba(145, 70, 255, .18); }
+.tw-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: 1; }
+.tw-act { border-radius: 12px; border: 1px solid rgba(255, 255, 255, .1); background: rgba(145, 70, 255, .16); color: inherit; font: inherit; font-size: 14px; font-weight: 700; }

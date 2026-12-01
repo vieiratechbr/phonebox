@@ -121,7 +121,7 @@ public sealed class PhoneCam : BackgroundService
                 if (sink is not null && sink.Key != want) { sink.Dispose(); sink = null; }
                 if (sink is null)
                 {
-                    try { sink = c.Backend == "softcam" ? SoftcamSink.Open(OutputSize(c)) : new WindowsCamSink(_log); }
+                    try { sink = UseSoftcam(c) ? SoftcamSink.Open(OutputSize(c)) : new WindowsCamSink(_log); }
                     catch (Exception ex) { SetState("no-camera", ex.Message); await Delay(10_000, ct); continue; }
                 }
                 if (sink.Problem is { } problem) { SetState("no-camera", problem); await Delay(3000, ct); continue; }
@@ -155,7 +155,11 @@ public sealed class PhoneCam : BackgroundService
     }
 
     /// <summary>What the sink depends on: a change makes a new one.</summary>
-    internal static string SinkKey(PhoneCamConfig c) => c.Backend == "softcam" ? $"softcam {c.Size} {c.Orientation}" : "windows";
+    internal static string SinkKey(PhoneCamConfig c) => UseSoftcam(c) ? $"softcam {c.Size} {c.Orientation}" : "windows";
+
+    /// <summary>The DirectShow camera when asked for, or when this build came without the Windows 11 one.</summary>
+    internal static bool UseSoftcam(PhoneCamConfig c) =>
+        c.Backend == "softcam" || (OperatingSystem.IsWindows() && !File.Exists(WindowsCamSink.HostPath) && File.Exists(Softcam.DllPath));
 
     private string? FindFfmpeg()
     {

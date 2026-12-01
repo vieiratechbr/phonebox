@@ -162,6 +162,8 @@ AddMonitor<ChargeGuard>(builder.Services);
 AddMonitor<PhoneMic>(builder.Services);
 // the phone's camera as a Windows webcam (fork feature; on while an app watches it)
 AddMonitor<PhoneCam>(builder.Services);
+// the streamer's Twitch channel: live data, chat, moderation and ads for the Live page (fork feature)
+AddMonitor<TwitchMonitor>(builder.Services);
 builder.Services.AddHostedService<Tray>();
 
 var app = builder.Build();
@@ -604,6 +606,22 @@ app.MapGet("/api/guba", async (ConfigStore cfg, string? code, int? count) =>
 // Phone mic status for the settings page and scripts (local port only: not a phone path, see Lan.AllowedOverLan).
 app.MapGet("/api/phone-mic", (PhoneMic mic) => Results.Json(new { mic = mic.Snapshot() }));
 app.MapGet("/api/phone-cam", (PhoneCam cam) => Results.Json(new { cam = cam.Snapshot() }));
+// Twitch (fork): the phone reads /api/twitch and runs actions through /api/twitch/{action}; signing in and out are
+// local only (/api/twitch-login, /api/twitch-logout: not under /api/twitch, so not on the phone's allow-list)
+app.MapGet("/api/twitch", (TwitchMonitor tw) => Results.Json(tw.Snapshot()));
+app.MapPost("/api/twitch/{action}", async (string action, HttpRequest req, TwitchMonitor tw, CancellationToken ct) =>
+{
+    var args = req.Query.ToDictionary(q => q.Key, q => (string?)q.Value.ToString());
+    var error = await tw.ActAsync(action, args, ct);
+    return error is null ? Results.Json(new { ok = true }) : Results.Json(new { error }, statusCode: 400);
+});
+app.MapPost("/api/twitch-login", async (TwitchMonitor tw, CancellationToken ct) =>
+{
+    try { return Results.Json(await tw.StartLoginAsync(ct)); }
+    catch (Exception ex) { return Results.Json(new { error = ex.Message }, statusCode: 400); }
+});
+app.MapPost("/api/twitch-login/cancel", (TwitchMonitor tw) => { tw.CancelLogin(); return Results.Ok(); });
+app.MapPost("/api/twitch-logout", (TwitchMonitor tw) => { tw.SignOut(); return Results.Ok(); });
 app.MapPost("/api/phone-mic/mute", (bool? muted, PhoneMic mic) =>
 {
     if (muted is null) mic.Toggle(); else mic.SetMuted(muted.Value);

@@ -87,6 +87,8 @@ public sealed class AgentConfig
     public PhoneMicConfig PhoneMic { get; set; } = new();
     /// <summary>The phone's camera as a Windows webcam (fork feature; see PhoneCam.cs).</summary>
     public PhoneCamConfig PhoneCam { get; set; } = new();
+    /// <summary>The streamer's own Twitch channel on the Live page (fork feature; tokens live in twitch-token.json).</summary>
+    public TwitchConfig Twitch { get; set; } = new();
 
     /// <summary>The pages a phone shows: its own selection (Settings › Phones), or all of them.</summary>
     public IEnumerable<PageConfig> PagesFor(string? deviceId)
@@ -726,6 +728,13 @@ public sealed class PhoneMicConfig
     public bool StartMuted { get; set; }
 }
 
+public sealed class TwitchConfig
+{
+    public bool Enabled { get; set; } = true;
+    /// <summary>A public client from dev.twitch.tv/console (device code sign-in needs no secret).</summary>
+    public string ClientId { get; set; } = "uxesfcq4u1lzpdp3b4lcvjof15obg8";
+}
+
 public sealed class PhoneCamConfig
 {
     /// <summary>On by default in this fork: the webcam only turns the phone's camera on while an app watches it.</summary>
@@ -1239,6 +1248,8 @@ public sealed partial class ConfigStore(string path)
         phoneCam.BitRate = Math.Clamp(phoneCam.BitRate, 500_000, 40_000_000);
         phoneCam.IdleStopMs = Math.Clamp(phoneCam.IdleStopMs, 0, 600_000);
         if (phoneCam.Backend is not ("windows" or "softcam")) phoneCam.Backend = "windows";
+        c.Twitch ??= new();
+        c.Twitch.ClientId = (c.Twitch.ClientId ?? "").Trim();
         c.Discord ??= new();
         c.Discord.ClientId = string.IsNullOrWhiteSpace(c.Discord.ClientId) ? null : c.Discord.ClientId.Trim();
         c.Discord.ClientSecret = string.IsNullOrWhiteSpace(c.Discord.ClientSecret) ? null : c.Discord.ClientSecret.Trim();

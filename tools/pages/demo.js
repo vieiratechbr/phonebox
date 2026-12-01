@@ -883,6 +883,22 @@
     } });
     // Slack: the agent's last list of unread mentions and direct messages (made up; the agent never sends ids or links),
     // with the text only while a Slack widget on an enabled page has "Show message text" on, like the agent
+    // Twitch (fork): a made-up live with chat, modes, ads and alerts (the agent's /api/twitch snapshot)
+    if (path === '/api/twitch') {
+      const chat = (id, name, color, text, badges = [], ago = 0) => ({ id, userId: 'u' + id, login: name.toLowerCase(), name, color, text, badges, at: now() - ago });
+      return json({
+        enabled: true, signedIn: true, login: 'vieira', name: 'Vieira', error: null, device: null, eventsub: true,
+        live: true, viewers: 37, startedAt: now() - 5_412_000, title: 'GTA 6 — explorando Leonida <b>sem spoilers</b>', game: 'Grand Theft Auto VI', followers: 1284,
+        ads: { nextAt: now() + 754_000, lastAt: now() - 1_800_000, duration: 90, prerollFreeMs: 600_000, snoozeCount: 2, snoozeRefreshAt: now() + 3_600_000 },
+        modes: { slow: true, slowWait: 30, emote: false, followers: false, subscribers: false, unique: false },
+        chat: [chat('1', 'Ana', '#FF7F50', 'boa noite!!', ['subscriber'], 90000), chat('2', 'Leo_TV', '#1E90FF', 'que mapa gigante', [], 60000),
+          chat('3', 'ModZé', '#00FF7F', 'lembrem das regras', ['moderator'], 30000), chat('4', 'Bia', null, '<script>alert(1)</script> kkk', ['vip'], 5000)],
+        events: [{ kind: 'raid', name: 'StreamerX', detail: '42 pessoas', userId: 'x', at: now() - 120000 },
+          { kind: 'gift', name: 'Ana', detail: '5 subs · Tier 1', userId: '1', at: now() - 600000 },
+          { kind: 'follow', name: 'Leo_TV', detail: null, userId: '2', at: now() - 900000 }],
+        updated: now(),
+      });
+    }
     if (path === '/api/slack') {
       const text = shownWidgets(await config()).some((w) => w.type === 'slack' && w.options?.text === true);
       const item = (kind, sender, conversation, ago, said) => ({ kind, sender, conversation, at: now() - ago, text: text ? said : null });

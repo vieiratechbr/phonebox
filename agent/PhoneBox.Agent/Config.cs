@@ -740,6 +740,8 @@ public sealed class PhoneCamConfig
     public string Orientation { get; set; } = "0";
     /// <summary>How long the camera stays on after the last app stops watching (ms).</summary>
     public int IdleStopMs { get; set; } = 5000;
+    /// <summary>"windows": the Windows 11 camera every app sees (1920x1080); "softcam": the DirectShow one (OBS, browsers, Zoom).</summary>
+    public string Backend { get; set; } = "windows";
 }
 
 public sealed class ObsConfig
@@ -1236,6 +1238,7 @@ public sealed partial class ConfigStore(string path)
         phoneCam.Fps = Math.Clamp(phoneCam.Fps, 5, 60);
         phoneCam.BitRate = Math.Clamp(phoneCam.BitRate, 500_000, 40_000_000);
         phoneCam.IdleStopMs = Math.Clamp(phoneCam.IdleStopMs, 0, 600_000);
+        if (phoneCam.Backend is not ("windows" or "softcam")) phoneCam.Backend = "windows";
         c.Discord ??= new();
         c.Discord.ClientId = string.IsNullOrWhiteSpace(c.Discord.ClientId) ? null : c.Discord.ClientId.Trim();
         c.Discord.ClientSecret = string.IsNullOrWhiteSpace(c.Discord.ClientSecret) ? null : c.Discord.ClientSecret.Trim();

@@ -44,10 +44,21 @@ public sealed class PhoneCamTests
     }
 
     [Fact]
+    public void TheWindowsCameraGetsNv12WithBarsInsteadOfStretching()
+    {
+        var args = string.Join(' ', PhoneCam.FfmpegArgs(1920, 1080, "nv12", fit: true));
+        Assert.Contains("force_original_aspect_ratio=decrease,pad=1920:1080", args);
+        Assert.Contains("-pix_fmt nv12", args);
+        Assert.Equal("windows", new PhoneCamConfig().Backend);
+        Assert.Equal("windows", PhoneCam.SinkKey(new PhoneCamConfig { Size = "1280x720" })); // fixed size: no new camera
+        Assert.Equal("softcam 1280x720 0", PhoneCam.SinkKey(new PhoneCamConfig { Backend = "softcam", Size = "1280x720" }));
+    }
+
+    [Fact]
     public void BadSettingsAreReplacedWhenLoaded()
     {
         var path = Path.Combine(Path.GetTempPath(), $"phonecam-{Guid.NewGuid():N}.json");
-        File.WriteAllText(path, """{ "phoneCam": { "facing": "front;reboot", "size": "abc", "orientation": "45", "fps": 999, "bitRate": 1 } }""");
+        File.WriteAllText(path, """{ "phoneCam": { "facing": "front;reboot", "size": "abc", "orientation": "45", "fps": 999, "bitRate": 1, "backend": "x" } }""");
         try
         {
             var c = new ConfigStore(path).Get().PhoneCam;
@@ -56,6 +67,7 @@ public sealed class PhoneCamTests
             Assert.Equal("0", c.Orientation);
             Assert.Equal(60, c.Fps);
             Assert.Equal(500_000, c.BitRate);
+            Assert.Equal("windows", c.Backend);
         }
         finally { File.Delete(path); }
     }

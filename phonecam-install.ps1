@@ -37,9 +37,26 @@ try {
     }
     Copy-Item (Join-Path $tmp 'files\*') $app -Recurse -Force
 
+    # Windows' Frame Server (a service) loads the camera source, so it must live where services can read it: Program Files.
+    # One elevated step: copy and register the Windows 11 camera, and unregister the older DirectShow one (softcam) so
+    # apps do not list two "PhoneBox Camera" entries. softcam.dll stays next to the agent for "backend": "softcam".
     Write-Host 'Registering "PhoneBox Camera" (Windows asks for admin rights once)...'
-    $p = Start-Process regsvr32.exe -ArgumentList '/s', "`"$dll`"" -Verb RunAs -Wait -PassThru
-    if ($p.ExitCode -ne 0) { throw "regsvr32 failed (exit code $($p.ExitCode))." }
+    $source = Join-Path $app 'PhoneBoxCamSource.dll'
+    $elevated = @"
+`$ErrorActionPreference = 'Stop'
+`$dir = Join-Path `$env:ProgramFiles 'PhoneBox Camera'
+New-Item -ItemType Directory -Force `$dir | Out-Null
+# an update: the Frame Server may still hold the old source; it starts again by itself when an app opens a camera
+Stop-Service FrameServerMonitor, FrameServer -Force -ErrorAction SilentlyContinue
+Copy-Item -LiteralPath '$source' -Destination (Join-Path `$dir 'PhoneBoxCamSource.dll') -Force
+`$p = Start-Process regsvr32.exe -ArgumentList '/s', ('"' + (Join-Path `$dir 'PhoneBoxCamSource.dll') + '"') -Wait -PassThru
+if (`$p.ExitCode -ne 0) { exit 10 }
+if (Test-Path -LiteralPath '$dll') { Start-Process regsvr32.exe -ArgumentList '/u', '/s', ('"' + '$dll' + '"') -Wait | Out-Null }
+exit 0
+"@
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($elevated))
+    $p = Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $encoded -Verb RunAs -Wait -PassThru
+    if ($p.ExitCode -ne 0) { throw "Registering the camera failed (exit code $($p.ExitCode))." }
 
     $haveFfmpeg = (Get-Command ffmpeg -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\ffmpeg.exe'))
     if (-not $haveFfmpeg) {
@@ -50,7 +67,7 @@ try {
     Write-Host 'Starting PhoneBox...'
     Start-Process (Join-Path $app 'PhoneBoxAgent.exe')
     Write-Host ''
-    Write-Host 'Done. Open the Windows camera in any app (Discord, OBS, Zoom, Meet) and pick "PhoneBox Camera".' -ForegroundColor Green
+    Write-Host 'Done. Pick "PhoneBox Camera" in any app: WhatsApp, Camera, OBS, Zoom, Meet...' -ForegroundColor Green
     Write-Host 'The phone camera turns on only while an app is watching. Status: http://127.0.0.1:8765/api/phone-cam'
 }
 finally {

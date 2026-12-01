@@ -5,7 +5,7 @@ name: phonecam
 on:
   push:
     branches: [main]
-    paths: ['agent/**', '.github/workflows/phonecam.yml']
+    paths: ['agent/**', 'phonecam/**', '.github/workflows/phonecam.yml']
   workflow_dispatch:
 
 permissions:
@@ -49,6 +49,24 @@ jobs:
           if (-not $dll) { throw 'softcam.dll was not built' }
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item $dll out\softcam.dll
+
+      - name: Build the Windows 11 camera (PhoneBoxCamHost.exe, PhoneBoxCamSource.dll)
+        shell: pwsh
+        run: |
+          nuget restore phonecam/vcam/VCamSample.sln -NonInteractive
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # the solution asks for Visual Studio 2026's toolset; fall back to 2022's where that is what the runner has
+          msbuild phonecam/vcam/VCamSample.sln /p:Configuration=Release /p:Platform=x64 /m /nologo /v:minimal
+          if ($LASTEXITCODE) {
+            msbuild phonecam/vcam/VCamSample.sln /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /m /nologo /v:minimal /t:Rebuild
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          $exe = Get-ChildItem phonecam/vcam -Recurse -Filter VCamSample.exe | Where-Object FullName -match 'Release' | Select-Object -First 1
+          $dll = Get-ChildItem phonecam/vcam -Recurse -Filter VCamSampleSource.dll | Where-Object FullName -match 'Release' | Select-Object -First 1
+          if (-not $exe -or -not $dll) { throw 'the camera host or source was not built' }
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item $exe.FullName out\PhoneBoxCamHost.exe
+          Copy-Item $dll.FullName out\PhoneBoxCamSource.dll
 
       - name: Publish the agent (self-contained, single file)
         run: dotnet publish agent/PhoneBox.Agent -c Release -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained true -p:PublishSingleFile=true -o out --nologo

@@ -1,1 +1,2 @@
-* text=false
+# vendored Windows sources: keep the bytes exactly as upstream has them (CRLF, binary icon)
+* -text

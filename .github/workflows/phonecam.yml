@@ -110,11 +110,11 @@ jobs:
           fi
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon --console=plain
-          cp app/build/outputs/apk/release/app-release.apk ../PhoneBox-fork.apk
+          cp app/build/outputs/apk/release/app-release.apk ../PhoneBoxFork.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: PhoneBox-fork-apk
-          path: PhoneBox-fork.apk
+          path: PhoneBoxFork.apk
 
   release:
     name: Release phonecam-latest
@@ -132,8 +132,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum PhoneBoxCam-win-x64.zip | cut -d' ' -f1 | tr -d '\n' > PhoneBoxCam-win-x64.zip.sha256
-          sha256sum PhoneBox-fork.apk | cut -d' ' -f1 | tr -d '\n' > PhoneBox-fork.apk.sha256
+          sha256sum PhoneBoxFork.apk | cut -d' ' -f1 | tr -d '\n' > PhoneBoxFork.apk.sha256
           gh release delete phonecam-latest --yes --cleanup-tag -R "$GITHUB_REPOSITORY" || true
-          gh release create phonecam-latest PhoneBoxCam-win-x64.zip PhoneBoxCam-win-x64.zip.sha256 PhoneBox-fork.apk PhoneBox-fork.apk.sha256 \
+          gh release create phonecam-latest PhoneBoxCam-win-x64.zip PhoneBoxCam-win-x64.zip.sha256 PhoneBoxFork.apk PhoneBoxFork.apk.sha256 \
             -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "PhoneBox + camera + Twitch (latest)" \
             --notes "Install with: irm https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/phonecam-install.ps1 | iex"

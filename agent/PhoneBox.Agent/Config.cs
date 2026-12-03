@@ -1143,8 +1143,10 @@ public sealed partial class ConfigStore(string path)
         c.OpenCode.TimeoutSec = Math.Clamp(c.OpenCode.TimeoutSec, 10, 3600);
         c.OpenCode.AlwaysCountdownSec = Math.Clamp(c.OpenCode.AlwaysCountdownSec, 0, 60);
         if (string.IsNullOrWhiteSpace(c.Updates.Repo)) c.Updates.Repo = "ersinkoc/phonebox";
-        // fork with the phone camera: an automatic update would replace this build with the upstream one (no camera)
+        // fork with the phone camera and Twitch: an update from upstream (automatic or by hand) would replace this build
+        // with one without them, so updates look at the fork, whose releases carry no PhoneBoxAgent-*.zip
         c.Updates.Auto = false;
+        c.Updates.Repo = "vieiratechbr/phonebox";
         c.Lan.Port = Math.Clamp(c.Lan.Port, 1024, 65535);
         if (string.IsNullOrWhiteSpace(c.Lan.Token)) c.Lan.Token = NewToken();
         if (string.IsNullOrWhiteSpace(c.Lan.WebhookToken)) c.Lan.WebhookToken = NewToken();

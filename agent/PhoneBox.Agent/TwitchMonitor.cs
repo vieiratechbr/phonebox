@@ -355,9 +355,18 @@ public sealed class TwitchMonitor : BackgroundService
         }
     }
 
-    private static long Ms(JsonNode? iso) =>
-        (string?)iso is { Length: > 0 } s && DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var d)
-            ? d.ToUnixTimeMilliseconds() : 0;
+    /// <summary>A Twitch time as Unix ms: RFC 3339 text (streams, EventSub) or Unix seconds (the ads schedule sends numbers).</summary>
+    internal static long Ms(JsonNode? value)
+    {
+        if (value is not JsonValue v) return 0;
+        if (v.TryGetValue<long>(out var n)) return n <= 0 ? 0 : n < 100_000_000_000 ? n * 1000 : n;
+        if (v.TryGetValue<string>(out var s) && s.Length > 0)
+        {
+            if (long.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var t)) return t <= 0 ? 0 : t < 100_000_000_000 ? t * 1000 : t;
+            if (DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var d)) return d.ToUnixTimeMilliseconds();
+        }
+        return 0;
+    }
 
     // ------------------------------------------------------------ EventSub (chat and alerts)
     private async Task EventSubLoop(string userId, CancellationToken ct)

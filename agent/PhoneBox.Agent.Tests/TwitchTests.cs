@@ -23,6 +23,30 @@ public sealed class TwitchTests
     }
 
     [Fact]
+    public void TwitchTimesAreReadAsTextOrUnixSeconds()
+    {
+        Assert.Equal(1_700_000_000_000L, TwitchMonitor.Ms(System.Text.Json.Nodes.JsonNode.Parse("1700000000")));   // ads schedule
+        Assert.Equal(1_700_000_000_000L, TwitchMonitor.Ms(System.Text.Json.Nodes.JsonNode.Parse("\"2023-11-14T22:13:20Z\"")));
+        Assert.Equal(0L, TwitchMonitor.Ms(System.Text.Json.Nodes.JsonNode.Parse("0")));
+        Assert.Equal(0L, TwitchMonitor.Ms(System.Text.Json.Nodes.JsonNode.Parse("\"\"")));
+        Assert.Equal(0L, TwitchMonitor.Ms(null));
+    }
+
+    [Fact]
+    public void UpdatesNeverComeFromUpstream()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"upd-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, """{ "updates": { "auto": true, "repo": "ersinkoc/phonebox" } }""");
+        try
+        {
+            var u = new ConfigStore(path).Get().Updates;
+            Assert.False(u.Auto);
+            Assert.Equal("vieiratechbr/phonebox", u.Repo);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void TheForkComesWithItsClientId() =>
         Assert.Equal("uxesfcq4u1lzpdp3b4lcvjof15obg8", new TwitchConfig().ClientId);
 }

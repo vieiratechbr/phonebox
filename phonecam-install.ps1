@@ -75,10 +75,10 @@ exit 0
     if (-not $adb) { $adb = @((Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\adb.exe'), (Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe')) | Where-Object { Test-Path $_ } | Select-Object -First 1 }
     if ($adb) { try {
         Write-Host 'Updating the app on the phone...'
-        $apk = Join-Path $tmp 'PhoneBox-fork.apk'
-        Invoke-WebRequest "$base/PhoneBox-fork.apk" -OutFile $apk -UseBasicParsing
-        $apkSha = Join-Path $tmp 'PhoneBox-fork.apk.sha256'
-        Invoke-WebRequest "$base/PhoneBox-fork.apk.sha256" -OutFile $apkSha -UseBasicParsing
+        $apk = Join-Path $tmp 'PhoneBoxFork.apk'
+        Invoke-WebRequest "$base/PhoneBoxFork.apk" -OutFile $apk -UseBasicParsing
+        $apkSha = Join-Path $tmp 'PhoneBoxFork.apk.sha256'
+        Invoke-WebRequest "$base/PhoneBoxFork.apk.sha256" -OutFile $apkSha -UseBasicParsing
         if (([IO.File]::ReadAllText($apkSha)).Trim().ToLower() -ne (Get-FileHash $apk -Algorithm SHA256).Hash.ToLower()) { throw 'The phone app download is damaged. Try again.' }
         $devices = (& $adb devices 2>$null) -match "`tdevice$"
         if (-not $devices) {

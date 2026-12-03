@@ -92,6 +92,8 @@ exit 0
                 & $adb uninstall net.oxog.phonebox.deskpanel 2>&1 | Out-Null
                 $out = (& $adb install $apk 2>&1) -join "`n"
             }
+            # a new Android on an old kernel (this S20 FE: Android 17 on 4.19) cannot take a streamed install; a pushed one works
+            if ($out -notmatch 'Success') { $out = (& $adb install -r --no-streaming $apk 2>&1) -join "`n" }
             if ($out -notmatch 'Success') { Write-Host "The phone app was not installed: $out" -ForegroundColor Yellow }
             else { & $adb shell am start -n net.oxog.phonebox.deskpanel/.MainActivity 2>&1 | Out-Null; Write-Host 'Phone app updated.' }
             $ErrorActionPreference = 'Stop'
